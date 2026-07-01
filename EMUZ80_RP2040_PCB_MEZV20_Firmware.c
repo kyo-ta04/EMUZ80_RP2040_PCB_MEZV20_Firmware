@@ -3,7 +3,7 @@
  *
  * @tendai22plus さんの EMUZ80_RP2040_PCB と
  * @S_Okue さんの MEZV20 を使って、
- * Z80 DIP40 フットプリントに NEC uPD70108 V20の信号を組み替えて動作させるための
+ * Z80 DIP40 フットプリントに NEC uPD70116 V30の信号を組み替えて動作させるための
  * RP2040 ファームウェアです。
  *
  * 秋月電子通商 AE-RP2040 ボード上で動作。
@@ -33,28 +33,21 @@
 #define TARGET_SYS_CLK_KHZ 288000
 // #define TARGET_SYS_CLK_KHZ 125000
 
-// V20に供給するクロック周波数（Hz）
+// V30に供給するクロック周波数（Hz）
 //   - システムクロック125MHzデフォルト時: 約 8Hz 〜 62.5MHz 程度
 
-// #define V20_CLK_HZ 16000000      // 16MHz NG, WAIT sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 15000000      // 15MHz NG, WAIT sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 14000000      // 14MHz NG, WAIT sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 13000000      // 13MHz OK, WAIT sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 12000000      // 12MHz OK, WAIT sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 10000000      // 10MHz OK, WAIT sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 9000000      // 9MHz OK, WAIT sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 8500000      // 8.5MHz OK, WAIT sysclk 288MHz 1.3V
-#define V20_CLK_HZ 8000000      // 8MHz OK, sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 7000000      // 7MHz OK, sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 5000000      // 5MHz OK, sysclk 288MHz 1.3V
-// #define V20_CLK_HZ 4000000      // 4MHz OK, sysclk 125MHz
-// #define V20_CLK_HZ 2000000      // 2MHz
-// #define V20_CLK_HZ 1000000      // 1MHz
-// #define V20_CLK_HZ 100000     // 100kHz
-// #define V20_CLK_HZ 1000     // 1000Hz
-// #define V20_CLK_HZ 400     // 400Hz
-// #define V20_CLK_HZ 100     // 100Hz
-// #define V20_CLK_HZ 40     // 40Hz
+// #define V30_CLK_HZ 12000000     // 12MHz OK
+// #define V30_CLK_HZ 10000000     / 10MHz OK
+#define V30_CLK_HZ 8000000      // 8MHz OK
+// #define V30_CLK_HZ 5000000      // 5MHz OK
+// #define V30_CLK_HZ 4000000      // 4MHz OK
+// #define V30_CLK_HZ 2000000      // 2MHz
+// #define V30_CLK_HZ 1000000      // 1MHz
+// #define V30_CLK_HZ 100000     // 100kHz
+// #define V30_CLK_HZ 1000     // 1000Hz
+// #define V30_CLK_HZ 400     // 400Hz
+// #define V30_CLK_HZ 100     // 100Hz
+// #define V30_CLK_HZ 40     // 40Hz
 
 #include "rom.h"
 
@@ -86,9 +79,9 @@ static uint8_t bin2_0500[] = {
     0x8E, 0xD0,       // 0506: mov ss, ax     ; SS = 0000h
     0xBC, 0xF0, 0xFF, // 0508: mov sp, 0FFF0h ; SP = FFF0h (Top of 64KB RAM)
                       // _main_loop:
-    0xA0, 0x00,0x80,  // 050B:  mov al, [08000h]  ; 8000h からALにロード
+    0xA0, 0x00,0x10,  // 050B:  mov al, [01000h]  ; 1000h からALにロード
     0xFE, 0xC0,       // 050E: inc al ; AL = AL + 1
-    0xA2, 0x00,0x80,  // 0510: mov [08000h], al    ; 8000hに書き戻し
+    0xA2, 0x00,0x10,  // 0510: mov [01000h], al    ; 1000hに書き戻し
     0xEB, 0xF6        // 0513: jmp _main_loop 
 };
 
@@ -97,13 +90,13 @@ static uint8_t bin3_0500[] = {
     0x8E, 0xD8,       // 0502: mov ds, ax     ; DS = 0000h
     0x8E, 0xC0,       // 0504: mov es, ax     ; ES = 0000h
     0x8E, 0xD0,       // 0506: mov ss, ax     ; SS = 0000h
-    0xBC, 0xF0, 0xFF, // 0508: mov sp, 0FFF0h ; SP = FFF0h (Top of 64KB RAM)
+    0xBC, 0x00, 0x20, // 0508: mov sp, 02000h ; SP = 2000h (Top of 8KB RAM)
     0xBE, 0x2D, 0x05, // 050B: mov si, #LAB_SMSG
     0xE8, 0x0D, 0x00, // 050E: call PRINT_STRING
     0xEB, 0xF8,       // 0511: jmp _main_loop
     0x50,             // 0513: push ax
     0xE4, 0x01,       // 0514: in al, 01h
-    0xA8, 0x02,       // 0516: test al, 02h
+    0xA8, 0x01,       // 0516: test al, 01h
     0x74, 0xFA,       // 0518: jz CO0
     0x58,             // 051A: pop ax
     0xE6, 0x00,       // 051B: out 00h, al
@@ -128,6 +121,7 @@ static uint8_t bin3_0500[] = {
 #define PIN_WR     1
 #define PIN_RD     2
 #define PIN_S_LG   3
+#define PIN_UBE    4 // V30
 #define PIN_NMI   24
 #define PIN_RESET 25
 #define PIN_READY 26
@@ -140,6 +134,7 @@ static void init_pins(void) {
     gpio_init(PIN_IO_M);   gpio_set_dir(PIN_IO_M, GPIO_IN);
     gpio_init(PIN_WR);     gpio_set_dir(PIN_WR, GPIO_IN);
     gpio_init(PIN_RD);     gpio_set_dir(PIN_RD, GPIO_IN);
+    gpio_init(PIN_UBE);    gpio_set_dir(PIN_UBE, GPIO_IN);
     gpio_init(PIN_ASTB);   gpio_set_dir(PIN_ASTB, GPIO_IN);
 
     // Address high A8-15 inputs with pulldown
@@ -169,7 +164,7 @@ static void init_clk(void) {
     uint slice = pwm_gpio_to_slice_num(PIN_CLK);
 
     uint32_t sys_clk = clock_get_hz(clk_sys);
-    uint32_t target_freq = V20_CLK_HZ;
+    uint32_t target_freq = V30_CLK_HZ;
 
     if (target_freq == 0) target_freq = 1;
 
@@ -224,27 +219,39 @@ static absolute_time_t start_time;
 
 #define AD0_7_SHIFT 16
 #define AD0_7_MASK  (0xFFu << AD0_7_SHIFT)   // GPIO16-23
+#define PIN_A0      16
 
-#define A8_15_SHIFT 8
-#define A8_15_MASK  (0xFFu << A8_15_SHIFT)  // GPIO8-15
+#define AD8_15_SHIFT 8
+#define AD8_15_MASK  (0xFFu << AD8_15_SHIFT)  // GPIO8-15
 
 #define ASTB_MASK   (1u << PIN_ASTB)
 #define IO_M_MASK   (1u << PIN_IO_M)
 #define RD_MASK     (1u << PIN_RD)
 #define WR_MASK     (1u << PIN_WR)
 #define READY_MASK  (1u << PIN_READY)
+#define UBE_MASK    (1u << PIN_UBE)
+#define A0_MASK     (1u << PIN_A0)
 
 
 // Fast direct SIO register access (bypassing SDK for speed)
 // Always inline for maximum speed in hot path
-static inline __attribute__((always_inline)) void drive_data_fast(uint8_t data) {
+static inline __attribute__((always_inline)) void drive_data_l_fast(uint8_t data) {
     uint32_t bits = (uint32_t)data << AD0_7_SHIFT;
     sio_hw->gpio_out = (sio_hw->gpio_out & ~AD0_7_MASK) | bits;
     sio_hw->gpio_oe_set = AD0_7_MASK;
 }
 
-static inline __attribute__((always_inline)) void release_data_bus_fast(void) {
+static inline __attribute__((always_inline)) void drive_data_h_fast(uint8_t data) {
+    uint32_t bits = (uint32_t)data << AD8_15_SHIFT;
+    sio_hw->gpio_out = (sio_hw->gpio_out & ~AD8_15_MASK) | bits;
+    sio_hw->gpio_oe_set = AD8_15_MASK;
+}
+
+static inline __attribute__((always_inline)) void release_data_l_bus_fast(void) {
     sio_hw->gpio_oe_clr = AD0_7_MASK;
+}
+static inline __attribute__((always_inline)) void release_data_h_bus_fast(void) {
+    sio_hw->gpio_oe_clr = AD8_15_MASK;
 }
 
 static inline __attribute__((always_inline)) uint32_t read_gpio_all(void) {
@@ -262,7 +269,7 @@ static inline __attribute__((always_inline)) void wait_off_fast(void) {
 void __time_critical_func(busemu)(void) {
     printf("バスエミュレーション開始...\n");
     const uint32_t RDWR_MASK = (RD_MASK | WR_MASK);
-//    uint32_t accs_count = 0;  // デバッグ用
+    uint32_t accs_count = 0;  // デバッグ用
     emu_flg = true;
     while (true) {
         while (!(read_gpio_all() & ASTB_MASK)) {}  // Wait for ASTB high (address phase)
@@ -270,51 +277,72 @@ void __time_critical_func(busemu)(void) {
         bool io_m = (gpio_a & IO_M_MASK);
         wait_on_fast();  // WAIT
         while ((read_gpio_all() & RDWR_MASK) == RDWR_MASK) {}
-        uint16_t ad = ((gpio_a & A8_15_MASK)) | ((gpio_a >> AD0_7_SHIFT) & 0xFFu);
-        uint8_t dat = 0;
         uint32_t gpio = read_gpio_all();
+//        uint16_t ad = ((gpio_a & AD8_15_MASK)) | ((gpio_a >> AD0_7_SHIFT) & 0xFFu);
+        uint16_t ad = ((gpio_a & AD8_15_MASK)) | ((gpio_a >> AD0_7_SHIFT) & 0xFEu); // A1-A15
+        uint8_t a0 = (gpio_a & A0_MASK) ? 1: 0; // A0
+        uint8_t datl = 0, dath = 0;
+        bool ube = (gpio & UBE_MASK);
         bool rd = (gpio & RD_MASK);
         bool wr = (gpio & WR_MASK);
-        if (io_m == 0) {                // Memory access
+        if (io_m != 0) {                // IO_M !=0 Memory access
             if (rd == 0) {              // MEM-READ: drive data bus
-                dat = memory[ad];
-                drive_data_fast(dat);
+                if (a0 == 0) {
+                    datl = memory[ad];
+                    drive_data_l_fast(datl);
+                }
+                if (ube == 0) {
+                    dath = memory[ad + 1];
+                    drive_data_h_fast(dath);
+                }
             } else {                    // MEM-WRITE: sample data bus
                 if (ad < 0x2000) {          // RAM 0000-1FFF 
-                    dat = (gpio >> AD0_7_SHIFT) & 0xFFu;
-                    memory[ad] = dat;
+                    if (a0 == 0) {
+                        datl = (gpio >> AD0_7_SHIFT) & 0xFFu;
+                        memory[ad] = datl;
+                    }
+                    if (ube == 0) {
+                        dath = (gpio >> AD8_15_SHIFT) & 0xFFu;
+                        memory[ad + 1] = dath;
+                    }
                 }
             }
         } else {                // I/O access
+            datl = 0;
+            dath = 0;
+            uint16_t ioad = ad + a0;
             if (rd == 0) {             // I/O-READ
-                if (ad == USARTD) { // 0x0000
-                    dat = uart_rx_ready ? uart_rx_data : 0;
+                if (ioad == USARTD) {         // USARTD： 0x0000
+                    datl = uart_rx_ready ? uart_rx_data : 0;
                     uart_rx_ready = false;  // consume the char
-                } else if (ad == USARTC) {
-                    dat = uart_rx_ready ? 0x02 : 0x00;  // RDRF
+                } else if (ioad == USARTC) {   // USARTC: 0x0001
+                    dath = uart_rx_ready ? 0x02 : 0x00;  // RDRF
                     if (uart_tx_ready) {
-                        dat |= 0x01;   // TDRE set
+                        dath |= 0x01;   // TDRE set
                     }
-                } else {
-                    dat = 0;
                 }
-                drive_data_fast(dat);
+                if (a0 == 0) drive_data_l_fast(datl);
+                if (ube == 0) drive_data_h_fast(dath);
             } else {                    // I/O-WRITE
-                dat = (gpio >> AD0_7_SHIFT) & 0xFFu;
-                if (ad == USARTD) {
+                datl = (gpio >> AD0_7_SHIFT) & 0xFFu;
+                dath = (gpio >> AD8_15_SHIFT) & 0xFFu;
+                if (ioad == USARTD) {  // USARTD： 0x0000
                     if (uart_tx_ready) {
-                        uart_tx_data = dat;
+                        uart_tx_data = datl;
                         uart_tx_ready = false;
                     }
                 }
             }
         }
-//        printf("%06d: A:%04X D:%02X IO:%d RD:%d WR:%d\n", ++accs_count, ad, dat, io_m, rd, wr);
+//        printf("%06d: A:%04X D:%02X-%02X IO:%d RD:%d WR:%d UB:%d A0:%d\n", 
+//            ++accs_count, ad + a0, dath, datl, io_m, rd, wr, ube, a0);
         wait_off_fast();  // WAIT OFF
         // Wait for RD and WR both deasserted (high) - direct SIO, tight loop
         while ((read_gpio_all() & (RDWR_MASK)) != (RDWR_MASK)) {}
         if (rd == 0) {  // Return AD bus to input after read cycle
-            release_data_bus_fast();
+            if (a0 == 0) release_data_l_bus_fast();
+            if (ube == 0) release_data_h_bus_fast();    
+//            release_data_bus_fast();
        }
         if (exit_flag) {
             break;  
@@ -378,7 +406,7 @@ int main() {
     init_clk();
 
     sleep_ms(3000);
-    printf("EMUZ80_RP2040_MEZV20 - 0.01\n");
+    printf("EMUZ80_RP2040_MEZV20(V30) - 0.01\n");
     printf("hit-any-key\n");
     while (getchar_timeout_us(0) == PICO_ERROR_TIMEOUT) {
         tight_loop_contents();  // yield a bit
@@ -387,7 +415,7 @@ int main() {
 
     // 実際に設定された周波数を計算して表示（理論値）。実際の出力周波数は MHz で表示。
     uint32_t sys_clk = clock_get_hz(clk_sys);
-    uint32_t target = V20_CLK_HZ;
+    uint32_t target = V30_CLK_HZ;
     if (target == 0) target = 1;
 
     uint32_t period = (sys_clk + (target / 2)) / target;
